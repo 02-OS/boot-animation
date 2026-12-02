@@ -49,12 +49,15 @@ jobs:
       - name: Check generate_assets.py determinism and clean repo state
         run: |
           python3 generate_assets.py
+          python3 render_boot_splash.py --check
           git diff --exit-code -- \
             airootfs/usr/share/plymouth/themes/02-zero-portal/logo.png \
-            airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js
-          sha1=$(sha256sum airootfs/usr/share/plymouth/themes/02-zero-portal/logo.png airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js)
+            airootfs/usr/share/plymouth/themes/02-zero-portal/02-zero-portal.script \
+            airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js \
+            airootfs/usr/share/02os/boot-splash.bmp
+          sha1=$(sha256sum airootfs/usr/share/plymouth/themes/02-zero-portal/logo.png airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js airootfs/usr/share/02os/boot-splash.bmp)
           python3 generate_assets.py
-          sha2=$(sha256sum airootfs/usr/share/plymouth/themes/02-zero-portal/logo.png airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js)
+          sha2=$(sha256sum airootfs/usr/share/plymouth/themes/02-zero-portal/logo.png airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js airootfs/usr/share/02os/boot-splash.bmp)
           test "$sha1" = "$sha2"
 
       - name: Check render_lock_field.py determinism and portal-halo.png footprint
@@ -81,9 +84,21 @@ jobs:
           cmp "${{ runner.temp }}/halo-1.png" "${{ runner.temp }}/halo-2.png"
           python3 render_lock_field.py --wallpaper "${{ runner.temp }}/wallpaper.png" --width 800 --height 600 --output "${{ runner.temp }}/halo-800.png"
           python3 - <<'EOF'
+          import json
+          from pathlib import Path
           from PIL import Image
           with Image.open("${{ runner.temp }}/halo-800.png") as img:
               assert img.size == (800, 600), img.size
+          spec = json.loads(Path("portal-spec.json").read_text(encoding="utf-8"))
+          spec["width"] = 1280
+          spec["height"] = 720
+          Path("${{ runner.temp }}/custom-spec.json").write_text(json.dumps(spec), encoding="utf-8")
+          EOF
+          python3 render_lock_field.py --spec "${{ runner.temp }}/custom-spec.json" --wallpaper "${{ runner.temp }}/wallpaper.png" --output "${{ runner.temp }}/halo-spec.png"
+          python3 - <<'EOF'
+          from PIL import Image
+          with Image.open("${{ runner.temp }}/halo-spec.png") as img:
+              assert img.size == (1280, 720), img.size
           EOF
 
       - name: Compile and run native Plymouth probe (check_native.c)

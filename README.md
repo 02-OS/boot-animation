@@ -1,19 +1,20 @@
 # 02 boot animation
 
-Self-contained Plymouth theme and GDM handoff for the 02 Zero Portal. Drop the `airootfs/` tree into an archiso profile, or run `install-into.sh`.
+Self-contained UKI splash, Plymouth theme, and GDM handoff for the 02 Zero Portal. Drop the `airootfs/` tree into an archiso profile, or run `install-into.sh`. GDM dconf activation (`etc/dconf/profile/gdm` and `etc/dconf/db/gdm.d/00-02os-branding`) is supplied by `02-OS/appearance` / `02-OS/02_OS`.
 
-The sequence is the cyan 02 mark, the 2 slipping behind the 0, then the tall oval 0 expanding in place. Plymouth theme `02-zero-portal` plays in the initramfs. The `02-zero-portal@02os` GNOME Shell extension finishes the same motion over the real GDM login. It does not turn the 0 into a ring.
+The sequence is the cyan 02 mark (`boot-splash.bmp` in `systemd-stub` -> `02-zero-portal` in Plymouth), the 2 slipping behind the 0, then the tall oval 0 expanding in place. Plymouth theme `02-zero-portal` plays in the initramfs. The `02-zero-portal@02os` GNOME Shell extension finishes the same motion over the real GDM login. It does not turn the 0 into a ring.
 
 ## Layout
 
 ```
 02-logo.svg                  approved vector mark
 portal-spec.json             canonical portal geometry, backdrop, and timing spec
-generate_assets.py           regenerates logo.png and motion.js constants/paths
+generate_assets.py           regenerates logo.png, motion.js, plymouth backdrop, and boot-splash.bmp
+render_boot_splash.py        renders unified-kernel boot-splash.bmp from logo.png (stdlib-only)
 render_lock_field.py         renders quantized greeter field from a wallpaper
 check_native.c               native Plymouth script plugin probe
 install-into.sh              copy airootfs/ onto an AIROOTFS / root filesystem
-airootfs/                    archiso payload
+airootfs/                    archiso payload (Plymouth theme, GDM extension, UKI boot-splash.bmp)
 ```
 
 ## Install
@@ -56,16 +57,14 @@ dconf update
 - Regenerate assets deterministically from `02-logo.svg` and `portal-spec.json`:
   ```bash
   python3 generate_assets.py
+  python3 render_boot_splash.py --check
   python3 render_lock_field.py --wallpaper /path/to/desktop.jpg --output airootfs/usr/share/backgrounds/02os/portal-halo.png
   ```
-- Compile and run `check_native.c` against matching Plymouth headers and `script.so`:
+- Compile and run `check_native.c` using the vendored Plymouth script headers (`include/plymouth-script`) and your distro's `script.so` (`/usr/lib/plymouth/script.so` on Arch Linux, `/usr/lib/x86_64-linux-gnu/plymouth/script.so` on Debian/Ubuntu):
   ```bash
   cc -O2 -Wall -Wextra -Werror check_native.c -o check_native \
-    -I"$PLYMOUTH_SRC/src/plugins/splash/script" \
-    -I"$PLYMOUTH_SRC/src/libply" \
-    -I"$PLYMOUTH_SRC/src/libply-splash-core" \
-    -I"$PLYMOUTH_SRC/src/libply-splash-graphics" \
-    /usr/lib/x86_64-linux-gnu/plymouth/script.so \
+    -Iinclude/plymouth-script \
+    /usr/lib/plymouth/script.so \
     -l:libply.so.5 -l:libply-splash-core.so.5 -l:libply-splash-graphics.so.5 \
     $(pkg-config --cflags --libs cairo) -lm
   ./check_native airootfs/usr/share/plymouth/themes/02-zero-portal 0
