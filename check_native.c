@@ -102,7 +102,7 @@ static void load_portal_spec(const char *theme_dir, const char *explicit_spec, p
 
     char fallback_path[4096];
     const char *candidates[3] = { explicit_spec, "portal-spec.json", NULL };
-    if (snprintf(fallback_path, sizeof(fallback_path), "%s/../../../../../portal-spec.json", theme_dir) < (int)sizeof(fallback_path)) {
+    if (snprintf(fallback_path, sizeof(fallback_path), "%s/../../../../../../portal-spec.json", theme_dir) < (int)sizeof(fallback_path)) {
         candidates[2] = fallback_path;
     }
 

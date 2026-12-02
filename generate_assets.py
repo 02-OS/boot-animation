@@ -16,6 +16,8 @@ from pathlib import Path
 import cairo
 from PIL import Image
 
+from render_boot_splash import write_boot_splash
+
 ROOT = Path(__file__).resolve().parent
 SPEC_PATH = ROOT / "portal-spec.json"
 OUTPUT = ROOT / "airootfs/usr/share/plymouth/themes/02-zero-portal"
@@ -542,6 +544,23 @@ def main():
     before, rest = source.split(begin)
     _, after = rest.split(end)
     motion.write_text(before + begin + "\n" + generated + "\n" + end + after)
+    plymouth_script = OUTPUT / "02-zero-portal.script"
+    if plymouth_script.is_file():
+        script_text = plymouth_script.read_text(encoding="utf-8")
+        script_text = re.sub(
+            r"Window\.SetBackgroundTopColor\([^)]*\);",
+            f"Window.SetBackgroundTopColor({r} / 255, {g} / 255, {b} / 255);",
+            script_text,
+            count=1,
+        )
+        script_text = re.sub(
+            r"Window\.SetBackgroundBottomColor\([^)]*\);",
+            f"Window.SetBackgroundBottomColor({r} / 255, {g} / 255, {b} / 255);",
+            script_text,
+            count=1,
+        )
+        plymouth_script.write_text(script_text, encoding="utf-8")
+    write_boot_splash()
     assets = list(OUTPUT.glob("*.png"))
     print(f"Generated {len(assets)} PNG assets, {sum(path.stat().st_size for path in assets):,} bytes")
 

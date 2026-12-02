@@ -131,22 +131,22 @@ def render_field(wallpaper: Path, width: int, height: int, spec: dict) -> Image.
 
 
 def main():
-    spec = load_spec()
     parser = argparse.ArgumentParser(description="Render the greeter field from a wallpaper.")
     parser.add_argument("--wallpaper", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
-    parser.add_argument("--width", type=int, default=int(spec["width"]))
-    parser.add_argument("--height", type=int, default=int(spec["height"]))
+    parser.add_argument("--width", type=int, default=None)
+    parser.add_argument("--height", type=int, default=None)
     args = parser.parse_args()
 
-    if args.spec != DEFAULT_SPEC:
-        spec = load_spec(args.spec)
-    if args.width <= 0 or args.height <= 0:
-        raise SystemExit(f"Invalid dimensions: {args.width}x{args.height}")
+    spec = load_spec(args.spec)
+    width = args.width if args.width is not None else int(spec["width"])
+    height = args.height if args.height is not None else int(spec["height"])
+    if width <= 0 or height <= 0:
+        raise SystemExit(f"Invalid dimensions: {width}x{height}")
 
     wallpaper = resolve_wallpaper(args.wallpaper)
-    image = render_field(wallpaper, args.width, args.height, spec)
+    image = render_field(wallpaper, width, height, spec)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     image.save(args.output, format="PNG", optimize=True)
     size = args.output.stat().st_size
