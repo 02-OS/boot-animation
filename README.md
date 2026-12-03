@@ -2,7 +2,7 @@
 
 Self-contained UKI splash, Plymouth theme, and GDM handoff for the 02 Zero Portal. Drop the `airootfs/` tree into an archiso profile, or run `install-into.sh`. GDM dconf activation (`etc/dconf/profile/gdm` and `etc/dconf/db/gdm.d/00-02os-branding`) is supplied by `02-OS/appearance` / `02-OS/02_OS`.
 
-The sequence is the cyan 02 mark (`boot-splash.bmp` in `systemd-stub` -> `02-zero-portal` in Plymouth), the 2 slipping behind the 0, then the tall oval 0 expanding in place. Plymouth theme `02-zero-portal` plays in the initramfs. The `02-zero-portal@02os` GNOME Shell extension finishes the same motion over the real GDM login. It does not turn the 0 into a ring.
+The sequence is a single coordinated presentation: manufacturer UEFI logo -> full-screen Plymouth `02-zero-portal` cyan `02` mark on `#f9f9f7` -> the `2` slipping behind the `0`, then the tall oval `0` expanding in place inside the GDM compositor (`02-zero-portal@02os`) over the real login screen. `02_OS` intentionally omits UKI `.splash` embedding (`systemd-stub` blits fixed BMPs inside a box over a black GOP screen, causing a rectangular flash and duplicate logo) so Plymouth owns the sole full-screen splash. `boot-splash.bmp` remains in the repository as a deterministic offline asset generated from `logo.png`. It does not turn the `0` into a ring.
 
 ## Layout
 
