@@ -37,6 +37,8 @@ jobs:
           python3 -m json.tool portal-spec.json >/dev/null
           python3 -m json.tool airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/metadata.json >/dev/null
           bash -n install-into.sh
+          bash -n tests/test_install_into.sh
+          bash tests/test_install_into.sh
           node --check airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/extension.js
           node --check airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js
           python3 - <<'EOF'

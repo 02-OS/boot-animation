@@ -59,8 +59,20 @@ if [[ ! -d "${dest_real}/etc" || ! -d "${dest_real}/usr" ]]; then
   exit 1
 fi
 
-cp -a "${src}/." "${dest_real}/"
-echo "Installed 02 boot animation into ${dest_real}"
+target_has_cmd() {
+  local target_root="$1" cmd="$2"
+  local candidate
+  for candidate in \
+    "${target_root}/usr/bin/${cmd}" \
+    "${target_root}/usr/sbin/${cmd}" \
+    "${target_root}/bin/${cmd}" \
+    "${target_root}/sbin/${cmd}"; do
+    if [[ -e "${candidate}" || -L "${candidate}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
 
 if [[ "${activate}" -eq 1 ]]; then
   if [[ "${dest_real}" == "/" ]]; then
@@ -70,20 +82,50 @@ if [[ "${activate}" -eq 1 ]]; then
         exit 1
       fi
     done
+    if [[ "${EUID}" -ne 0 ]]; then
+      echo "Error: --activate on '/' requires root privileges" >&2
+      exit 1
+    fi
+  else
+    for host_cmd in arch-chroot systemd-tmpfiles; do
+      if ! command -v "${host_cmd}" >/dev/null 2>&1; then
+        echo "Error: --activate on a target rootfs requires '${host_cmd}' on the host" >&2
+        exit 1
+      fi
+    done
+    if [[ ! -e "${dest_real}/usr/bin/sh" && ! -L "${dest_real}/usr/bin/sh" ]]; then
+      echo "Error: --activate requires either '/' or a runnable rootfs with /usr/bin/sh" >&2
+      exit 1
+    fi
+    for target_cmd in plymouth-set-default-theme mkinitcpio dconf; do
+      if ! target_has_cmd "${dest_real}" "${target_cmd}"; then
+        echo "Error: --activate requires '${target_cmd}' inside ${dest_real}" >&2
+        exit 1
+      fi
+    done
+    if ! arch-chroot "${dest_real}" /usr/bin/sh -c 'exit 0' >/dev/null 2>&1; then
+      echo "Error: --activate preflight failed: cannot execute chroot inside ${dest_real} (root privileges and a runnable rootfs are required)" >&2
+      exit 1
+    fi
+  fi
+fi
+
+cp -a "${src}/." "${dest_real}/"
+echo "Installed 02 boot animation into ${dest_real}"
+
+if [[ "${activate}" -eq 1 ]]; then
+  if [[ "${dest_real}" == "/" ]]; then
     plymouth-set-default-theme 02-zero-portal
     mkinitcpio -P
     systemd-tmpfiles --create /usr/lib/tmpfiles.d/02os-zero-portal.conf
     dconf update
     echo "Activated 02-zero-portal theme, initramfs, tmpfiles, and dconf"
-  elif command -v arch-chroot >/dev/null 2>&1 && [[ -e "${dest_real}/usr/bin/sh" || -L "${dest_real}/usr/bin/sh" ]]; then
+  else
     arch-chroot "${dest_real}" plymouth-set-default-theme 02-zero-portal
     arch-chroot "${dest_real}" mkinitcpio -P
     systemd-tmpfiles --root="${dest_real}" --create /usr/lib/tmpfiles.d/02os-zero-portal.conf
     arch-chroot "${dest_real}" dconf update
     echo "Activated 02-zero-portal inside ${dest_real}"
-  else
-    echo "Error: --activate requires either '/' or a runnable rootfs with arch-chroot" >&2
-    exit 1
   fi
 else
   cat <<'EOF'
