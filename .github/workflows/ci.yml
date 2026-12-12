@@ -62,17 +62,10 @@ jobs:
           sha2=$(sha256sum airootfs/usr/share/plymouth/themes/02-zero-portal/logo.png airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/motion.js airootfs/usr/share/02os/boot-splash.bmp)
           test "$sha1" = "$sha2"
 
-      - name: Check render_lock_field.py determinism and portal-halo.png footprint
+      - name: Check black login background and optional renderer
         run: |
-          python3 - <<'EOF'
-          from pathlib import Path
-          from PIL import Image
-          halo = Path("airootfs/usr/share/backgrounds/02os/portal-halo.png")
-          size = halo.stat().st_size
-          assert size < 400_000, f"portal-halo.png too large: {size}"
-          with Image.open(halo) as img:
-              assert img.size == (1920, 1080), img.size
-          EOF
+          test ! -e airootfs/usr/share/backgrounds/02os/portal-halo.png
+          grep -q 'background-color: #000000;' airootfs/usr/share/gnome-shell/extensions/02-zero-portal@02os/stylesheet.css
           python3 - <<'EOF'
           import numpy as np
           from PIL import Image
