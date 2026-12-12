@@ -120,9 +120,24 @@ grep -q "dconf update" "${log_file}"
 # 5. Copy-only mode succeeds and stages expected assets without requiring activation tools.
 target_copy="${TMPDIR_BASE}/target-copy"
 mkdir -p "${target_copy}/etc" "${target_copy}/usr"
+printf 'keep-mode\n' > "${target_copy}/etc/unrelated.conf"
+chmod 640 "${target_copy}/etc/unrelated.conf"
 "${INSTALLER}" "${target_copy}" >/dev/null
 test -f "${target_copy}/etc/plymouth/plymouthd.conf"
 test -f "${target_copy}/usr/share/plymouth/themes/02-zero-portal/02-zero-portal.plymouth"
 test -f "${target_copy}/usr/share/gnome-shell/extensions/02-zero-portal@02os/extension.js"
+
+# 6. Ownership and permission hygiene: never preserve source ownership via raw cp -a, enforce safe modes,
+#    and leave unrelated system files untouched.
+if grep -En '(^|[[:space:];|&])cp[[:space:]]+-[a-zA-Z]*a' "${INSTALLER}" | grep -vq -- '--no-preserve=ownership'; then
+  echo "FAIL: install-into.sh invokes cp -a without --no-preserve=ownership" >&2
+  exit 1
+fi
+test "$(stat -c '%a' "${target_copy}/etc/unrelated.conf")" = "640"
+test "$(stat -c '%a' "${target_copy}/etc/plymouth/plymouthd.conf")" = "644"
+test "$(stat -c '%a' "${target_copy}/usr/lib/tmpfiles.d/02os-zero-portal.conf")" = "644"
+test "$(stat -c '%a' "${target_copy}/usr/share/plymouth/themes/02-zero-portal/02-zero-portal.plymouth")" = "644"
+test "$(stat -c '%a' "${target_copy}/usr/share/gnome-shell/extensions/02-zero-portal@02os/extension.js")" = "644"
+test "$(stat -c '%a' "${target_copy}/usr/share/gnome-shell/extensions/02-zero-portal@02os")" = "755"
 
 echo "boot-animation install-into.sh tests ok"
