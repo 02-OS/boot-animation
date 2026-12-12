@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copy the Zero Portal boot payload onto an archiso airootfs or installed root.
 set -euo pipefail
+umask 022
 
 usage() {
   echo "Usage: install-into.sh [--activate] AIROOTFS" >&2
@@ -110,18 +111,60 @@ if [[ "${activate}" -eq 1 ]]; then
   fi
 fi
 
-cp -a "${src}/." "${dest_real}/"
+copy_payload_file() {
+  local rel="$1"
+  local src_file="${src}/${rel}"
+  local dst_file="${dest_real}/${rel}"
+  if [[ ! -f "${src_file}" || -L "${src_file}" ]]; then
+    echo "Error: expected regular payload file ${src_file}" >&2
+    exit 1
+  fi
+  if [[ "$(id -u)" -eq 0 ]]; then
+    install -D -o 0 -g 0 -m 644 -- "${src_file}" "${dst_file}"
+  else
+    install -D -m 644 -- "${src_file}" "${dst_file}"
+  fi
+}
+
+copy_payload_leaf_dir() {
+  local rel="$1"
+  local src_dir="${src}/${rel}"
+  local dst_dir="${dest_real}/${rel}"
+  mkdir -p -- "${dst_dir}"
+  cp -a --no-preserve=ownership -- "${src_dir}/." "${dst_dir}/"
+  if [[ "$(id -u)" -eq 0 ]]; then
+    chown -hR 0:0 -- "${dst_dir}"
+  fi
+  find "${dst_dir}" -type d -exec chmod 755 -- {} +
+  find "${dst_dir}" -type f -exec chmod 644 -- {} +
+}
+
+copy_payload_file "etc/plymouth/plymouthd.conf"
+copy_payload_file "usr/lib/tmpfiles.d/02os-zero-portal.conf"
+copy_payload_file "usr/share/02os/boot-splash.bmp"
+copy_payload_leaf_dir "usr/share/plymouth/themes/02-zero-portal"
+copy_payload_leaf_dir "usr/share/gnome-shell/extensions/02-zero-portal@02os"
 echo "Installed 02 boot animation into ${dest_real}"
 
 if [[ "${activate}" -eq 1 ]]; then
   if [[ "${dest_real}" == "/" ]]; then
     plymouth-set-default-theme 02-zero-portal
+    if [[ -f /etc/plymouth/plymouthd.confe && ! -L /etc/plymouth/plymouthd.confe ]]; then
+      rm -f -- /etc/plymouth/plymouthd.confe
+    fi
+    chown 0:0 -- /etc/plymouth/plymouthd.conf
+    chmod 644 -- /etc/plymouth/plymouthd.conf
     mkinitcpio -P
     systemd-tmpfiles --create /usr/lib/tmpfiles.d/02os-zero-portal.conf
     dconf update
     echo "Activated 02-zero-portal theme, initramfs, tmpfiles, and dconf"
   else
     arch-chroot "${dest_real}" plymouth-set-default-theme 02-zero-portal
+    if [[ -f "${dest_real}/etc/plymouth/plymouthd.confe" && ! -L "${dest_real}/etc/plymouth/plymouthd.confe" ]]; then
+      rm -f -- "${dest_real}/etc/plymouth/plymouthd.confe"
+    fi
+    [[ "$(id -u)" -ne 0 ]] || chown 0:0 -- "${dest_real}/etc/plymouth/plymouthd.conf"
+    chmod 644 -- "${dest_real}/etc/plymouth/plymouthd.conf"
     arch-chroot "${dest_real}" mkinitcpio -P
     systemd-tmpfiles --root="${dest_real}" --create /usr/lib/tmpfiles.d/02os-zero-portal.conf
     arch-chroot "${dest_real}" dconf update
